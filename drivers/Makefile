@@ -192,3 +192,7 @@ obj-$(CONFIG_UNISYS_VISORBUS)	+= visorbus/
 obj-$(CONFIG_SIOX)		+= siox/
 obj-$(CONFIG_GNSS)		+= gnss/
 obj-$(CONFIG_SENSORS_SSC)	+= sensors/
+ifeq ($(CONFIG_BATTERY_SAMSUNG_V2_LEGACY), y)
+	obj-$(CONFIG_BATTERY_SAMSUNG)	+= battery_v2_legacy/
+endif
+obj-$(CONFIG_USE_MUIC)		+= muic/
