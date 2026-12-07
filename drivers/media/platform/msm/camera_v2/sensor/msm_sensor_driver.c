@@ -300,6 +300,8 @@ static int32_t msm_sensor_fill_actuator_subdevid_by_name(
 static int32_t msm_sensor_fill_laser_led_subdevid_by_name(
 				struct msm_sensor_ctrl_t *s_ctrl)
 {
+	return 0;
+#if 0
 	int32_t rc = 0;
 	struct device_node *src_node = NULL;
 	uint32_t val = 0;
@@ -334,6 +336,7 @@ static int32_t msm_sensor_fill_laser_led_subdevid_by_name(
 	}
 
 	return rc;
+#endif
 }
 
 static int32_t msm_sensor_fill_flash_subdevid_by_name(
@@ -814,50 +817,8 @@ int32_t msm_sensor_driver_probe(void *setting,
 			slave_info32->sensor_id_info.sensor_id_mask;
 		slave_info->sensor_id_info.sensor_id =
 			slave_info32->sensor_id_info.sensor_id;
-
-		slave_info->sensor_id_info.setting.addr_type =
-			slave_info32->sensor_id_info.setting.addr_type;
-		slave_info->sensor_id_info.setting.data_type =
-			slave_info32->sensor_id_info.setting.data_type;
-		slave_info->sensor_id_info.setting.delay =
-			slave_info32->sensor_id_info.setting.delay;
-		slave_info->sensor_id_info.setting.size =
-			slave_info32->sensor_id_info.setting.size;
-
-		if (!slave_info->sensor_id_info.setting.size ||
-			(slave_info->sensor_id_info.setting.size >
-				I2C_REG_DATA_MAX)) {
-			CDBG("%s:No writes needed to probe\n", __func__);
-			slave_info->sensor_id_info.setting.reg_setting = NULL;
-		} else {
-			id_info = &(slave_info->sensor_id_info);
-			reg_setting =
-				kzalloc(id_info->setting.size *
-					(sizeof
-					(struct msm_camera_i2c_reg_array)),
-					GFP_KERNEL);
-			if (!reg_setting) {
-				kfree(slave_info32);
-				rc = -ENOMEM;
-				goto free_slave_info;
-			}
-			if (copy_from_user(reg_setting,
-				(void __user *)
-				compat_ptr(slave_info32->sensor_id_info
-				.setting.reg_setting),
-				slave_info->sensor_id_info.setting.size *
-				sizeof(struct msm_camera_i2c_reg_array))) {
-				pr_err("%s:%d: sensor id info copy failed\n",
-					__func__, __LINE__);
-				kfree(reg_setting);
-				kfree(slave_info32);
-				rc = -EFAULT;
-				goto free_slave_info;
-			}
-
-			slave_info->sensor_id_info.setting.reg_setting =
-				reg_setting;
-		}
+		slave_info->sensor_id_info.setting.size = 0;
+		slave_info->sensor_id_info.setting.reg_setting = NULL;
 
 		slave_info->slave_addr = slave_info32->slave_addr;
 		slave_info->power_setting_array.size =
@@ -877,12 +838,13 @@ int32_t msm_sensor_driver_probe(void *setting,
 			(compat_ptr(
 			slave_info32->power_setting_array.power_setting));
 
+		slave_info->is_init_params_valid =
+			slave_info32->is_init_params_valid;
 		slave_info->sensor_init_params =
 			slave_info32->sensor_init_params;
 		slave_info->output_format =
 			slave_info32->output_format;
-		slave_info->bypass_video_node_creation =
-			!!slave_info32->bypass_video_node_creation;
+		slave_info->bypass_video_node_creation = 0;
 		kfree(slave_info32);
 	} else
 #endif

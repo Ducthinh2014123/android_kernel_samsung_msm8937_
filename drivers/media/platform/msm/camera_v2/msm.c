@@ -356,6 +356,21 @@ static inline int __msm_sd_register_subdev(struct v4l2_subdev *sd)
 	if (!msm_v4l2_dev || !sd || !sd->name[0])
 		return -EINVAL;
 
+#if defined(CONFIG_MEDIA_CONTROLLER)
+	if (!sd->entity.group_id &&
+	    sd->entity.function >= MSM_CAMERA_SUBDEV_BASE &&
+	    sd->entity.function <= MSM_CAMERA_SUBDEV_LASER_LED) {
+		u32 offset = sd->entity.function - MSM_CAMERA_SUBDEV_BASE;
+
+		if (sd->entity.function == MSM_CAMERA_SUBDEV_CSID)
+			sd->entity.group_id = 1;
+		else if (sd->entity.function == MSM_CAMERA_SUBDEV_BUF_MNGR)
+			sd->entity.group_id = 13;
+		else
+			sd->entity.group_id = offset;
+	}
+#endif
+
 	rc = v4l2_device_register_subdev(msm_v4l2_dev, sd);
 	if (rc < 0) {
 		pr_err("v4l2_device_register_subdev: failed for %s\n",
@@ -363,6 +378,17 @@ static inline int __msm_sd_register_subdev(struct v4l2_subdev *sd)
 		WARN_ON(1);
 		return rc;
 	}
+
+#if defined(CONFIG_MEDIA_CONTROLLER)
+	/*
+	 * Legacy 3.18 camera userspace expects entd->type == MEDIA_ENT_T_V4L2_SUBDEV
+	 * (0x20000), while MSM_CAMERA_SUBDEV_BASE (0x10F00) sits inside
+	 * [MEDIA_ENT_F_OLD_BASE, MEDIA_ENT_F_TUNER] and bypasses compat mapping.
+	 */
+	if (sd->entity.function >= MSM_CAMERA_SUBDEV_BASE &&
+	    sd->entity.function <= MSM_CAMERA_SUBDEV_LASER_LED)
+		sd->entity.function = MEDIA_ENT_F_V4L2_SUBDEV_UNKNOWN;
+#endif
 
 	/* Register a device node for every subdev marked with the
 	 * V4L2_SUBDEV_FL_HAS_DEVNODE flag.
@@ -1375,6 +1401,7 @@ static int msm_probe(struct platform_device *pdev)
 		goto entity_fail;
 
 	pvdev->vdev->entity.function = QCAMERA_VNODE_GROUP_ID;
+	pvdev->vdev->entity.group_id = 2;
 #endif
 
 	msm_v4l2_dev->notify = msm_sd_notify;

@@ -929,14 +929,16 @@ static int msm_eeprom_i2c_probe(struct i2c_client *client,
 	power_info->dev = &client->dev;
 
 	/*Get clocks information*/
-	rc = msm_camera_i2c_dev_get_clk_info(
-		&e_ctrl->i2c_client.client->dev,
-		&power_info->clk_info,
-		&power_info->clk_ptr,
-		&power_info->clk_info_size);
-	if (rc < 0) {
-		pr_err("failed: msm_camera_get_clk_info rc %d\n", rc);
-		goto board_free;
+	if (of_find_property(of_node, "clock-names", NULL)) {
+		rc = msm_camera_i2c_dev_get_clk_info(
+			&e_ctrl->i2c_client.client->dev,
+			&power_info->clk_info,
+			&power_info->clk_ptr,
+			&power_info->clk_info_size);
+		if (rc < 0) {
+			pr_err("failed: msm_camera_get_clk_info rc %d\n", rc);
+			goto board_free;
+		}
 	}
 
 	rc = of_property_read_u32(of_node, "cell-index",
@@ -1246,14 +1248,16 @@ static int msm_eeprom_spi_setup(struct spi_device *spi)
 	power_info->dev = &spi->dev;
 
 	/*Get clocks information*/
-	rc = msm_camera_i2c_dev_get_clk_info(
-		&spi->dev,
-		&power_info->clk_info,
-		&power_info->clk_ptr,
-		&power_info->clk_info_size);
-	if (rc < 0) {
-		pr_err("failed: msm_camera_get_clk_info rc %d\n", rc);
-		goto board_free;
+	if (of_find_property(spi->dev.of_node, "clock-names", NULL)) {
+		rc = msm_camera_i2c_dev_get_clk_info(
+			&spi->dev,
+			&power_info->clk_info,
+			&power_info->clk_ptr,
+			&power_info->clk_info_size);
+		if (rc < 0) {
+			pr_err("failed: msm_camera_get_clk_info rc %d\n", rc);
+			goto board_free;
+		}
 	}
 
 	rc = msm_eeprom_get_dt_data(e_ctrl);
@@ -1453,12 +1457,15 @@ static int eeprom_config_read_cal_data32(struct msm_eeprom_ctrl_t *e_ctrl,
 	cdata.cfgtype = cdata32->cfgtype;
 	cdata.is_supported = cdata32->is_supported;
 	cdata.cfg.read_data.num_bytes = cdata32->cfg.read_data.num_bytes;
+	cdata.cfg.read_data.addr = cdata32->cfg.read_data.addr;
 	/* check range */
-	if (cdata.cfg.read_data.num_bytes >
-	    e_ctrl->cal_data.num_data) {
-		CDBG("%s: Invalid size. exp %u, req %u\n", __func__,
+	if (cdata.cfg.read_data.addr > e_ctrl->cal_data.num_data ||
+	    cdata.cfg.read_data.num_bytes >
+	    (e_ctrl->cal_data.num_data - cdata.cfg.read_data.addr)) {
+		CDBG("%s: Invalid size. exp %u, req %u addr %u\n", __func__,
 			e_ctrl->cal_data.num_data,
-			cdata.cfg.read_data.num_bytes);
+			cdata.cfg.read_data.num_bytes,
+			cdata.cfg.read_data.addr);
 		return -EINVAL;
 	}
 	if (!e_ctrl->cal_data.mapdata)
@@ -1466,7 +1473,8 @@ static int eeprom_config_read_cal_data32(struct msm_eeprom_ctrl_t *e_ctrl,
 
 	ptr_dest = (uint8_t __user *)compat_ptr(cdata32->cfg.read_data.dbuffer);
 
-	rc = copy_to_user(ptr_dest, e_ctrl->cal_data.mapdata,
+	rc = copy_to_user(ptr_dest,
+		e_ctrl->cal_data.mapdata + cdata.cfg.read_data.addr,
 		cdata.cfg.read_data.num_bytes);
 
 	return rc;
@@ -1753,13 +1761,15 @@ static int msm_eeprom_platform_probe(struct platform_device *pdev)
 	power_info->dev = &pdev->dev;
 
 	/*Get clocks information*/
-	rc = msm_camera_get_clk_info(e_ctrl->pdev,
-		&power_info->clk_info,
-		&power_info->clk_ptr,
-		&power_info->clk_info_size);
-	if (rc < 0) {
-		pr_err("failed: msm_camera_get_clk_info rc %d\n", rc);
-		goto board_free;
+	if (of_find_property(of_node, "clock-names", NULL)) {
+		rc = msm_camera_get_clk_info(e_ctrl->pdev,
+			&power_info->clk_info,
+			&power_info->clk_ptr,
+			&power_info->clk_info_size);
+		if (rc < 0) {
+			pr_err("failed: msm_camera_get_clk_info rc %d\n", rc);
+			goto board_free;
+		}
 	}
 
 	rc = of_property_read_u32(of_node, "cell-index",

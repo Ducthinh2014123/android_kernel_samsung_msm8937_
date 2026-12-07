@@ -48,7 +48,7 @@ static int msm_camera_get_clk_info_internal(struct device *dev,
 			size_t *num_clk)
 {
 	int rc = 0;
-	size_t cnt, tmp;
+	ssize_t cnt, tmp;
 	uint32_t *rates, i = 0;
 	const char *clk_ctl = NULL;
 	bool clock_cntl_support = false;
@@ -58,18 +58,18 @@ static int msm_camera_get_clk_info_internal(struct device *dev,
 
 	cnt = of_property_count_strings(of_node, "clock-names");
 	if (cnt <= 0) {
-		pr_err("err: No clocks found in DT=%zu\n", cnt);
+		pr_err("err: No clocks found in DT=%zd\n", cnt);
 		return -EINVAL;
 	}
 
 	tmp = of_property_count_u32_elems(of_node, "qcom,clock-rates");
 	if (tmp <= 0) {
-		pr_err("err: No clk rates device tree, count=%zu\n", tmp);
+		pr_err("err: No clk rates device tree, count=%zd\n", tmp);
 		return -EINVAL;
 	}
 
 	if (cnt != tmp) {
-		pr_err("err: clk name/rates mismatch, strings=%zu, rates=%zu\n",
+		pr_err("err: clk name/rates mismatch, strings=%zd, rates=%zd\n",
 			cnt, tmp);
 		return -EINVAL;
 	}
@@ -78,12 +78,12 @@ static int msm_camera_get_clk_info_internal(struct device *dev,
 		tmp = of_property_count_strings(of_node,
 				"qcom,clock-control");
 		if (tmp <= 0) {
-			pr_err("err: control strings not found in DT count=%zu\n",
+			pr_err("err: control strings not found in DT count=%zd\n",
 				tmp);
 			return -EINVAL;
 		}
 		if (cnt != tmp) {
-			pr_err("err: controls mismatch, strings=%zu, ctl=%zu\n",
+			pr_err("err: controls mismatch, strings=%zd, ctl=%zd\n",
 				cnt, tmp);
 			return -EINVAL;
 		}

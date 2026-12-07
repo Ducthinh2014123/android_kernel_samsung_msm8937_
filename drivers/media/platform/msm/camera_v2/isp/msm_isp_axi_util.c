@@ -4049,7 +4049,7 @@ static int msm_isp_stream_axi_cfg_update(struct vfe_device *vfe_dev,
 	int vfe_idx;
 
 	spin_lock_irqsave(&stream_info->lock, flags);
-	if (stream_info->state != ACTIVE) {
+	if (stream_info->state != ACTIVE && stream_info->state != INACTIVE) {
 		spin_unlock_irqrestore(&stream_info->lock, flags);
 		pr_err("Invalid stream state for axi update %d\n",
 			stream_info->state);
@@ -4076,9 +4076,23 @@ static int msm_isp_stream_axi_cfg_update(struct vfe_device *vfe_dev,
 		return 0;
 	}
 
+	stream_info->output_format = update_info->output_format;
+	if (stream_info->state != ACTIVE) {
+		for (j = 0; j < stream_info->num_planes; j++) {
+			for (k = 0; k < stream_info->num_isp; k++) {
+				struct vfe_device *tmp_vfe =
+					stream_info->vfe_dev[k];
+				tmp_vfe->hw_info->vfe_ops.axi_ops.cfg_wm_reg(
+					tmp_vfe, stream_info, j);
+			}
+		}
+		stream_info->runtime_output_format = stream_info->output_format;
+		stream_info->update_vfe_mask = 0;
+		spin_unlock_irqrestore(&stream_info->lock, flags);
+		return 0;
+	}
 	atomic_set(&vfe_dev->axi_data.axi_cfg_update[
 		SRC_TO_INTF(stream_info->stream_src)], 1);
-	stream_info->output_format = update_info->output_format;
 	init_completion(&stream_info->active_comp);
 	if (((vfe_dev->hw_info->runtime_axi_update == 0) ||
 		(vfe_dev->dual_vfe_enable == 1)))  {
@@ -4147,7 +4161,8 @@ int msm_isp_update_axi_stream(struct vfe_device *vfe_dev, void *arg)
 			return -EINVAL;
 		}
 		if (update_cmd->update_type == UPDATE_STREAM_AXI_CONFIG &&
-			stream_info->state != ACTIVE) {
+			atomic_read(&vfe_dev->axi_data.axi_cfg_update[
+				SRC_TO_INTF(stream_info->stream_src)])) {
 			pr_err("%s: AXI stream config updating\n", __func__);
 			return -EBUSY;
 		}

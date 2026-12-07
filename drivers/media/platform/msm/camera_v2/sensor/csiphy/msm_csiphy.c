@@ -2191,10 +2191,15 @@ static int32_t msm_csiphy_cmd(struct csiphy_device *csiphy_dev, void *arg)
 	case CSIPHY_INIT:
 		rc = msm_csiphy_init(csiphy_dev);
 		break;
-	case CSIPHY_CFG:
+	case CSIPHY_CFG: {
+		size_t params_sz = is_compat_task() ?
+			(sizeof(struct msm_camera_csiphy_params) - sizeof(uint64_t)) :
+			sizeof(struct msm_camera_csiphy_params);
+
+		memset(&csiphy_params, 0, sizeof(csiphy_params));
 		if (copy_from_user(&csiphy_params,
 			(void __user *)cdata->cfg.csiphy_params,
-			sizeof(struct msm_camera_csiphy_params))) {
+			params_sz)) {
 			pr_err("%s: %d failed\n", __func__, __LINE__);
 			rc = -EFAULT;
 			break;
@@ -2205,6 +2210,7 @@ static int32_t msm_csiphy_cmd(struct csiphy_device *csiphy_dev, void *arg)
 		}
 		rc = msm_csiphy_lane_config(csiphy_dev, &csiphy_params);
 		break;
+	}
 	case CSIPHY_RELEASE:
 		if (copy_from_user(&csi_lane_params,
 			(void __user *)cdata->cfg.csi_lane_params,

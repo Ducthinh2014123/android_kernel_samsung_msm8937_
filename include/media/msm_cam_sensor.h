@@ -53,7 +53,6 @@ struct msm_sensor_id_info_t32 {
 	unsigned short sensor_id_reg_addr;
 	unsigned short sensor_id;
 	unsigned short sensor_id_mask;
-	struct msm_camera_i2c_reg_setting32 setting;
 };
 
 struct msm_camera_sensor_slave_info32 {
@@ -71,7 +70,6 @@ struct msm_camera_sensor_slave_info32 {
 	uint8_t  is_init_params_valid;
 	struct msm_sensor_init_params sensor_init_params;
 	enum msm_sensor_output_format_t output_format;
-	uint8_t bypass_video_node_creation;
 };
 
 struct msm_camera_csid_lut_params32 {
@@ -87,9 +85,6 @@ struct msm_camera_csid_params32 {
 	uint32_t csi_clk;
 	struct msm_camera_csid_lut_params32 lut_params;
 	uint8_t csi_3p_sel;
-	uint8_t is_secure;
-	uint32_t topology;
-	uint8_t is_streamon;
 };
 
 struct msm_camera_csi2_params32 {
@@ -129,6 +124,8 @@ struct msm_laser_led_cfg_data_t32 {
 struct eeprom_read_t32 {
 	compat_uptr_t dbuffer;
 	uint32_t num_bytes;
+	uint32_t addr;
+	uint32_t comp_size;
 };
 
 struct eeprom_write_t32 {

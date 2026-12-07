@@ -827,6 +827,8 @@ static int32_t msm_actuator_park_lens(struct msm_actuator_ctrl_t *a_ctrl)
 {
 	int32_t rc = 0;
 	uint16_t next_lens_pos = 0;
+	uint32_t max_code = 1023;
+	int max_iters = 32;
 	struct msm_camera_i2c_reg_setting reg_setting;
 
 	a_ctrl->i2c_tbl_index = 0;
@@ -841,11 +843,18 @@ static int32_t msm_actuator_park_lens(struct msm_actuator_ctrl_t *a_ctrl)
 		return 0;
 	}
 
-	if (a_ctrl->park_lens.max_step > a_ctrl->max_code_size)
-		a_ctrl->park_lens.max_step = a_ctrl->max_code_size;
+	if (a_ctrl->max_code_size > 0)
+		max_code = a_ctrl->max_code_size;
+	if (a_ctrl->park_lens.max_step > max_code)
+		a_ctrl->park_lens.max_step = max_code;
 
 	next_lens_pos = a_ctrl->step_position_table[a_ctrl->curr_step_pos];
-	while (next_lens_pos) {
+	if (next_lens_pos > max_code) {
+		pr_warn("%s: invalid lens pos %u > max %u, skipping park\n",
+			__func__, next_lens_pos, max_code);
+		return 0;
+	}
+	while (next_lens_pos && max_iters-- > 0) {
 		/* conditions which help to reduce park lens time */
 		if (next_lens_pos > (a_ctrl->park_lens.max_step *
 			PARK_LENS_LONG_STEP)) {
