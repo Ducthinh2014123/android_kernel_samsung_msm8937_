@@ -82,6 +82,12 @@ enum camb_position_t {
 	INVALID_CAMERA_B,
 };
 
+enum flash_position_t {
+	BACK_FLASH,
+	FRONT_FLASH,
+	INVALID_FLASH,
+};
+
 enum msm_sensor_power_seq_type_t {
 	SENSOR_CLK,
 	SENSOR_GPIO,
@@ -142,6 +148,7 @@ enum msm_camera_vreg_name_t {
 	CAM_VDIG,
 	CAM_VIO,
 	CAM_VANA,
+	CAM_VT_VANA,
 	CAM_VAF,
 	CAM_V_CUSTOM1,
 	CAM_V_CUSTOM2,
@@ -195,6 +202,7 @@ enum msm_flash_driver_type {
 	FLASH_DRIVER_PMIC,
 	FLASH_DRIVER_I2C,
 	FLASH_DRIVER_GPIO,
+	FLASH_DRIVER_EXT_PMIC,
 	FLASH_DRIVER_DEFAULT
 };
 

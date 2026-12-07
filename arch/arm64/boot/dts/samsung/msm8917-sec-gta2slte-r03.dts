@@ -1,0 +1,8 @@
+/dts-v1/;
+
+#include "msm8917-sec-gta2slte-minimal.dtsi"
+
+/ {
+	model = "Samsung GTA2SLTE PROJECT Rev03";
+	qcom,board-id = <8 3>;
+};

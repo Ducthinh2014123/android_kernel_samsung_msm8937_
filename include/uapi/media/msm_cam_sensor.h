@@ -561,6 +561,7 @@ struct msm_flash_cfg_data_t {
 		struct msm_flash_init_info_t *flash_init_info;
 		struct msm_camera_i2c_reg_setting_array __user *settings;
 	} cfg;
+	enum flash_position_t flash_position;
 };
 
 struct msm_flash_query_data_t {

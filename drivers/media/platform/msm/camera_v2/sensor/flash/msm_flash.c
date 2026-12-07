@@ -16,6 +16,7 @@
 
 #include <linux/module.h>
 #include <linux/of_gpio.h>
+#include <linux/leds/msm_ext_pmic_flash.h>
 #include <linux/leds-qpnp-flash.h>
 #include "msm_flash.h"
 #include "msm_camera_io_util.h"
@@ -38,11 +39,13 @@ static const struct of_device_id msm_flash_dt_match[] = {
 static struct msm_flash_table msm_i2c_flash_table;
 static struct msm_flash_table msm_gpio_flash_table;
 static struct msm_flash_table msm_pmic_flash_table;
+static struct msm_flash_table msm_ext_pmic_flash_table;
 
 static struct msm_flash_table *flash_table[] = {
 	&msm_i2c_flash_table,
 	&msm_gpio_flash_table,
-	&msm_pmic_flash_table
+	&msm_pmic_flash_table,
+	&msm_ext_pmic_flash_table
 };
 
 static struct msm_camera_i2c_fn_t msm_sensor_cci_func_tbl = {
@@ -501,6 +504,7 @@ static int32_t msm_flash_init(
 		if (rc < 0) {
 			pr_err("%s:%d camera_flash_init failed rc = %d\n",
 				__func__, __LINE__, rc);
+			flash_ctrl->func_tbl = NULL;
 			return rc;
 		}
 	}
@@ -578,6 +582,11 @@ static int32_t msm_flash_prepare(
 
 	CDBG("%s:%d: State : %d\n",
 		__func__, __LINE__, flash_ctrl->flash_state);
+
+	if (flash_ctrl->flash_driver_type != FLASH_DRIVER_PMIC) {
+		CDBG("%s:%d: flash_driver_type is NOT PMIC, Exit\n", __func__, __LINE__);
+		return 0;
+	}
 
 	if (flash_ctrl->switch_trigger == NULL) {
 		if (flash_ctrl->platform_flash_init)
@@ -734,6 +743,13 @@ static int32_t msm_flash_config(struct msm_flash_ctrl_t *flash_ctrl,
 
 	CDBG("Enter %s type %d\n", __func__, flash_data->cfg_type);
 
+	if (flash_data->cfg_type != CFG_FLASH_INIT && !flash_ctrl->func_tbl) {
+		pr_err("%s:%d flash func_tbl is NULL for cfg_type %d\n",
+			__func__, __LINE__, flash_data->cfg_type);
+		mutex_unlock(flash_ctrl->flash_mutex);
+		return -EINVAL;
+	}
+
 	switch (flash_data->cfg_type) {
 	case CFG_FLASH_INIT:
 		rc = msm_flash_init_prepare(flash_ctrl, flash_data);
@@ -760,6 +776,7 @@ static int32_t msm_flash_config(struct msm_flash_ctrl_t *flash_ctrl,
 		}
 		break;
 	case CFG_FLASH_LOW:
+	case 5: /* Samsung HAL sends cfg_type=5 for torch mode */
 		if ((flash_ctrl->flash_state == MSM_CAMERA_FLASH_OFF) ||
 			(flash_ctrl->flash_state == MSM_CAMERA_FLASH_INIT)) {
 			rc = flash_ctrl->func_tbl->camera_flash_low(
@@ -1099,6 +1116,7 @@ static int32_t msm_flash_get_dt_data(struct device_node *of_node,
 	struct msm_flash_ctrl_t *fctrl)
 {
 	int32_t rc = 0;
+	int32_t flash_driver_type = -1;
 
 	CDBG("called\n");
 
@@ -1118,6 +1136,31 @@ static int32_t msm_flash_get_dt_data(struct device_node *of_node,
 
 	fctrl->flash_driver_type = FLASH_DRIVER_DEFAULT;
 
+	/* Read the flash_driver_type */
+	rc = of_property_read_u32(of_node, "qcom,flash-type", &flash_driver_type);
+	if (rc < 0) {
+		pr_err("qcom,flash-type read failed rc=%d\n", rc);
+	} else {
+		switch(flash_driver_type) {
+			case 1:
+				fctrl->flash_driver_type = FLASH_DRIVER_PMIC;
+				break;
+			case 2:
+				fctrl->flash_driver_type = FLASH_DRIVER_I2C;
+				break;
+			case 3:
+				if (of_find_property(of_node, "qcom,flash-name", NULL))
+					fctrl->flash_driver_type = FLASH_DRIVER_EXT_PMIC;
+				else
+					fctrl->flash_driver_type = FLASH_DRIVER_GPIO;
+				break;
+			default:
+				fctrl->flash_driver_type = FLASH_DRIVER_DEFAULT;
+				break;
+		}
+		pr_info("flash_driver_type %d", fctrl->flash_driver_type);
+	}
+
 	/* Read the CCI master. Use M0 if not available in the node */
 	rc = of_property_read_u32(of_node, "qcom,cci-master",
 		&fctrl->cci_i2c_master);
@@ -1127,7 +1170,7 @@ static int32_t msm_flash_get_dt_data(struct device_node *of_node,
 		/* Set default master 0 */
 		fctrl->cci_i2c_master = MASTER_0;
 		rc = 0;
-	} else {
+	} else if (fctrl->flash_driver_type == FLASH_DRIVER_DEFAULT) {
 		fctrl->flash_driver_type = FLASH_DRIVER_I2C;
 	}
 
@@ -1182,6 +1225,7 @@ static long msm_flash_subdev_do_ioctl(
 	switch (cmd) {
 	case VIDIOC_MSM_FLASH_CFG32:
 		flash_data.cfg_type = u32->cfg_type;
+		flash_data.flash_position = u32->flash_position;
 		for (i = 0; i < MAX_LED_TRIGGERS; i++) {
 			flash_data.flash_current[i] = u32->flash_current[i];
 			flash_data.flash_duration[i] = u32->flash_duration[i];
@@ -1334,9 +1378,14 @@ static struct platform_driver msm_flash_platform_driver = {
 	},
 };
 
+extern bool msmb_camera_enable;
+
 static int __init msm_flash_init_module(void)
 {
 	int32_t rc = 0;
+
+	if (!msmb_camera_enable)
+		return -ENODEV;
 
 	CDBG("Enter\n");
 	rc = platform_driver_register(&msm_flash_platform_driver);
@@ -1383,6 +1432,141 @@ static struct msm_flash_table msm_i2c_flash_table = {
 		.camera_flash_off = msm_flash_i2c_write_setting_array,
 		.camera_flash_low = msm_flash_i2c_write_setting_array,
 		.camera_flash_high = msm_flash_i2c_write_setting_array,
+		.camera_flash_query_current = NULL,
+	},
+};
+
+static bool msm_flash_uses_sm5703(struct msm_flash_ctrl_t *flash_ctrl)
+{
+	const char *name;
+
+	return flash_ctrl->pdev &&
+		!of_property_read_string(flash_ctrl->pdev->dev.of_node,
+			"qcom,flash-name", &name) && !strcmp(name, "sm5703");
+}
+
+static int32_t msm_ext_pmic_flash_init(struct msm_flash_ctrl_t *flash_ctrl,
+	struct msm_flash_cfg_data_t *flash_data)
+{
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ext_pmic_flash_ctrl_t led = { 0 };
+	int ret;
+#endif
+
+	if (!msm_flash_uses_sm5703(flash_ctrl))
+		goto update_state;
+
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ret = msm_fled_led_off_sm5703(&led);
+	if (ret)
+		return ret;
+#else
+	return -EOPNOTSUPP;
+#endif
+update_state:
+	flash_ctrl->flash_state = MSM_CAMERA_FLASH_INIT;
+	return 0;
+}
+
+static int32_t msm_ext_pmic_flash_release(struct msm_flash_ctrl_t *flash_ctrl)
+{
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ext_pmic_flash_ctrl_t led = { 0 };
+	int ret;
+#endif
+
+	if (!msm_flash_uses_sm5703(flash_ctrl))
+		goto update_state;
+
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ret = msm_fled_led_off_sm5703(&led);
+	if (ret)
+		return ret;
+#else
+	return -EOPNOTSUPP;
+#endif
+update_state:
+	flash_ctrl->flash_state = MSM_CAMERA_FLASH_RELEASE;
+	return 0;
+}
+
+static int32_t msm_ext_pmic_flash_off(struct msm_flash_ctrl_t *flash_ctrl,
+	struct msm_flash_cfg_data_t *flash_data)
+{
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ext_pmic_flash_ctrl_t led = { 0 };
+	int ret;
+#endif
+
+	if (!msm_flash_uses_sm5703(flash_ctrl))
+		goto update_state;
+
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ret = msm_fled_led_off_sm5703(&led);
+	if (ret)
+		return ret;
+#else
+	return -EOPNOTSUPP;
+#endif
+update_state:
+	flash_ctrl->flash_state = MSM_CAMERA_FLASH_OFF;
+	return 0;
+}
+
+static int32_t msm_ext_pmic_flash_low(struct msm_flash_ctrl_t *flash_ctrl,
+	struct msm_flash_cfg_data_t *flash_data)
+{
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ext_pmic_flash_ctrl_t led = { 0 };
+	int ret;
+#endif
+
+	if (!msm_flash_uses_sm5703(flash_ctrl))
+		goto update_state;
+
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ret = msm_fled_torch_on_sm5703(&led);
+	if (ret)
+		return ret;
+#else
+	return -EOPNOTSUPP;
+#endif
+update_state:
+	flash_ctrl->flash_state = MSM_CAMERA_FLASH_LOW;
+	return 0;
+}
+
+static int32_t msm_ext_pmic_flash_high(struct msm_flash_ctrl_t *flash_ctrl,
+	struct msm_flash_cfg_data_t *flash_data)
+{
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ext_pmic_flash_ctrl_t led = { 0 };
+	int ret;
+#endif
+
+	if (!msm_flash_uses_sm5703(flash_ctrl))
+		goto update_state;
+
+#if IS_ENABLED(CONFIG_FLED_SM5703)
+	ret = msm_fled_flash_on_sm5703(&led);
+	if (ret)
+		return ret;
+#else
+	return -EOPNOTSUPP;
+#endif
+update_state:
+	flash_ctrl->flash_state = MSM_CAMERA_FLASH_HIGH;
+	return 0;
+}
+
+static struct msm_flash_table msm_ext_pmic_flash_table = {
+	.flash_driver_type = FLASH_DRIVER_EXT_PMIC,
+	.func_tbl = {
+		.camera_flash_init = msm_ext_pmic_flash_init,
+		.camera_flash_release = msm_ext_pmic_flash_release,
+		.camera_flash_off = msm_ext_pmic_flash_off,
+		.camera_flash_low = msm_ext_pmic_flash_low,
+		.camera_flash_high = msm_ext_pmic_flash_high,
 		.camera_flash_query_current = NULL,
 	},
 };
