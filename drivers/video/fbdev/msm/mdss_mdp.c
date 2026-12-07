@@ -2514,7 +2514,8 @@ void mdss_mdp_footswitch_ctrl_splash(int on)
 			pr_debug("Disable MDP FS for splash.\n");
 			mdss_bus_bandwidth_ctrl(false);
 			mdss_mdp_clk_ctrl(MDP_BLOCK_POWER_OFF);
-			regulator_disable(mdata->fs);
+			if (mdata->fs)
+				regulator_disable(mdata->fs);
 			if (mdata->core_gdsc)
 				regulator_disable(mdata->core_gdsc);
 			mdata->handoff_pending = false;

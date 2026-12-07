@@ -539,11 +539,12 @@ int vco_28nm_set_rate(struct clk_hw *hw, unsigned long rate,
 	udelay(1000);
 
 	rc = vco_set_rate(vco, rate);
-	rsc->vco_current_rate = rate;
+	if (!rc)
+		rsc->vco_current_rate = rate;
 
 	mdss_pll_resource_enable(rsc, false);
 
-	return 0;
+	return rc;
 }
 
 long vco_28nm_round_rate(struct clk_hw *hw, unsigned long rate,
@@ -609,6 +610,13 @@ int vco_28nm_prepare(struct clk_hw *hw)
 	if (!rsc) {
 		pr_err("dsi pll resources not available\n");
 		return -EINVAL;
+	}
+
+	/* Skip vco recalculation for continuous splash use case */
+	if (rsc->handoff_resources) {
+		pr_debug("%s: Skip recalculation during cont splash\n",
+						__func__);
+		return rc;
 	}
 
 	if ((rsc->vco_cached_rate != 0)
