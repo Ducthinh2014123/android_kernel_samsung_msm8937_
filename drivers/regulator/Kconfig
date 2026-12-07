@@ -1177,5 +1177,11 @@ config REGULATOR_PM8008
 	  This driver controls PM8008 PMIC chip and the voltage
 	  regulators found in Qualcomm Technologies Inc. PM8008
 	  PMIC.
+config REGULATOR_SM5703
+	depends on MFD_SM5703
+	tristate "SM5703 LDO and Buck"
+	help
+	  Say y here to support the regulators found on the Siliconmitus SM5703 I/F PMIC.
+
 endif
 
