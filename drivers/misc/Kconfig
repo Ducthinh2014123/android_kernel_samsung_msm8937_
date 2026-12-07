@@ -667,3 +667,9 @@ config OKL4_LINK_SHBUF
 	      transport. This driver presents the link to Linux as a character device
 	      which can be written to or read from to access the shared memory. An ioctl
 	      on the device is used to send a virtual interrupt to the partner cell.
+
+config SAMSUNG_JACK
+	bool "Samsung 3.5mm Earjack driver"
+	default n
+	help
+	  Say Y here if you want to support Samsung 3.5mm earjack detection.
