@@ -134,6 +134,13 @@ config EXTCON_RT8973A
 	  and switch that is optimized to protect low voltage system
 	  from abnormal high input voltage (up to 28V).
 
+config EXTCON_S2MM005
+	tristate "Samsung S2MM005 Type-C CC/PD EXTCON support"
+	depends on I2C
+	help
+	  Say Y here to enable Samsung S2MM005 Type-C CC/PD cable detection
+	  extcon and OTG VBUS regulator support.
+
 config EXTCON_SM5502
 	tristate "Silicon Mitus SM5502 EXTCON support"
 	depends on I2C

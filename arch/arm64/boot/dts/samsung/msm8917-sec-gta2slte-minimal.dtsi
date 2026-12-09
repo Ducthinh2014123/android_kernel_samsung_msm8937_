@@ -147,11 +147,30 @@
 };
 
 &usb_otg {
-	/delete-property/ vbus_otg-supply;
-	qcom,hsusb-otg-mode = <1>; /* USB_PERIPHERAL */
+	vbus_otg-supply = <&s2mm005_vbus_otg>;
+	extcon = <&s2mm005>;
+	qcom,hsusb-otg-mode = <3>; /* USB_OTG */
 	qcom,hsusb-otg-otg-control = <3>; /* OTG_USER_CONTROL */
 	qcom,hsusb-otg-phy-init-seq = <0x5D 0x81 0x2B 0x82 0xffffffff>;
 	status = "okay";
+};
+
+&i2c_4 {
+	status = "okay";
+	qcom,clk-freq-out = <100000>;
+
+	s2mm005: usbpd-s2mm005@33 {
+		compatible = "sec-s2mm005,i2c";
+		reg = <0x33>;
+		interrupt-parent = <&tlmm>;
+		usbpd,usbpd_int = <&tlmm 48 0x0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&s2mm005_irq_active>;
+
+		s2mm005_vbus_otg: vbus-otg {
+			regulator-name = "s2mm005_vbus_otg";
+		};
+	};
 };
 
 &blsp1_uart2 {
@@ -781,6 +800,21 @@
 				pins = "gpio35";
 				drive-strength = <2>;
 				bias-disable;
+			};
+		};
+	};
+
+	s2mm005_irq_pins {
+		s2mm005_irq_active: s2mm005_irq_active {
+			mux {
+				pins = "gpio48";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio48";
+				drive-strength = <2>;
+				bias-disable;
+				input-enable;
 			};
 		};
 	};
