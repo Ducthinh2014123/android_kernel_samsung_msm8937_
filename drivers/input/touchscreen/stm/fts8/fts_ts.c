@@ -1451,7 +1451,7 @@ static int fts_init(struct fts_ts_info *info)
 	if (info->board->use_pressure)
 		info->lowpower_flag |= FTS_MODE_PRESSURE;
 	else
-		info->lowpower_flag = 0x00;
+		info->lowpower_flag &= FTS_MODE_AOD;
 	info->external_factory = false;
 
 #ifdef FTS_SUPPORT_TOUCH_KEY
@@ -2994,6 +2994,7 @@ static int fts_probe(struct i2c_client *client, const struct i2c_device_id *idp)
 #endif
 
 	device_init_wakeup(&client->dev, true);
+	info->lowpower_flag |= FTS_MODE_AOD;
 	info->probe_done = true;
 
 #ifdef CONFIG_FB
