@@ -327,7 +327,14 @@ static long smd_pkt_ioctl(struct file *file, unsigned int cmd,
 	case TIOCMBIC:
 		ret = smd_pkt_tiocmset(smd_pkt_devp, cmd, arg);
 		break;
+	case 0x5401: /* TCGETS */
+		ret = clear_user((void __user *)arg, 36) ? -EFAULT : 0;
+		break;
 	case SMD_PKT_IOCTL_QUEUE_RX_INTENT:
+	case 0x5402: /* TCSETS */
+	case 0x5403: /* TCSETSW */
+	case 0x5404: /* TCSETSF */
+	case 0x540b: /* TCFLSH */
 		/* Return success to not break userspace client logic */
 		ret = 0;
 		break;
