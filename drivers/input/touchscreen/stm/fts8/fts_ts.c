@@ -1538,8 +1538,26 @@ static unsigned char fts_event_handler_type_b(struct fts_ts_info *info,
 			TouchID = (data[EventNum * FTS_EVENT_SIZE] >> 4) & 0x0F;
 
 			if (info->fts_power_state != FTS_POWER_STATE_ACTIVE) {
-				input_err(true, &info->client->dev, "%s: skip id %d in low power mode\n", __func__, EventID);
-				fts_release_all_finger(info);
+				if (info->fts_power_state == FTS_POWER_STATE_LOWPOWER &&
+				    (info->lowpower_flag & FTS_MODE_AOD) &&
+				    EventID == EVENTID_ENTER_POINTER && TouchID == 0) {
+					static unsigned long last_tap_jiffies;
+					unsigned long now = jiffies;
+
+					if (time_before(now, last_tap_jiffies + msecs_to_jiffies(500))) {
+						last_tap_jiffies = 0;
+						input_info(true, &info->client->dev,
+							"%s: DT2W wakeup triggered\n", __func__);
+						input_report_key(info->input_dev, KEY_WAKEUP, 1);
+						input_sync(info->input_dev);
+						input_report_key(info->input_dev, KEY_WAKEUP, 0);
+						input_sync(info->input_dev);
+					} else {
+						last_tap_jiffies = now;
+					}
+				} else {
+					fts_release_all_finger(info);
+				}
 				continue;
 			}
 		} else {
@@ -1561,9 +1579,9 @@ static unsigned char fts_event_handler_type_b(struct fts_ts_info *info,
 			/* defined in Istor & JF-synaptics */
 			info->scrub_id = 0x07;
 
-			input_report_key(info->input_dev, KEY_BLACK_UI_GESTURE, 1);
+			input_report_key(info->input_dev, KEY_WAKEUP, 1);
 			input_sync(info->input_dev);
-			input_report_key(info->input_dev, KEY_BLACK_UI_GESTURE, 0);
+			input_report_key(info->input_dev, KEY_WAKEUP, 0);
 			input_sync(info->input_dev);
 			break;
 
@@ -2726,6 +2744,7 @@ static void fts_set_input_prop(struct fts_ts_info *info, struct input_dev *dev, 
 	set_bit(BTN_TOUCH, dev->keybit);
 	set_bit(BTN_TOOL_FINGER, dev->keybit);
 	set_bit(KEY_BLACK_UI_GESTURE, dev->keybit);
+	set_bit(KEY_WAKEUP, dev->keybit);
 	set_bit(KEY_HOMEPAGE, dev->keybit);
 
 #ifdef FTS_SUPPORT_TOUCH_KEY
@@ -3143,7 +3162,7 @@ static int fts_fb_notifier_cb(struct notifier_block *self,
 		fts_start_device(info);
 	} else if (*blank == FB_BLANK_POWERDOWN) {
 		input_info(true, &info->client->dev, "%s: FB_BLANK_POWERDOWN\n", __func__);
-		fts_stop_device(info, false);
+		fts_stop_device(info, info->lowpower_flag);
 	}
 
 	return 0;
@@ -3619,9 +3638,6 @@ static int fts_stop_device(struct fts_ts_info *info, bool lpmode)
 		fts_get_noise_param(info);
 #endif
 
-		fts_enable_feature(info, FTS_FEATURE_LPM_FUNCTION, true);
-		fts_command(info, FTS_CMD_LOWPOWER_MODE);
-
 		info->fts_power_state = FTS_POWER_STATE_LOWPOWER;
 
 #ifdef FTS_SUPPORT_STRINGLIB
@@ -3693,17 +3709,7 @@ static int fts_start_device(struct fts_ts_info *info)
 		fts_reinit(info);
 		info->reinit_done = true;
 	} else {	/* FTS_POWER_STATE_LOWPOWER */
-		fts_interrupt_set(info, INT_DISABLE);
 		disable_irq(info->irq);
-		fts_command(info, FTS_CMD_NORMAL_MODE);
-
-		if (fts_fw_wait_for_event(info, STATUS_EVENT_FORCE_CAL_DONE_D3)) {
-			info->reinit_done = false;
-			fts_reinit(info);
-			info->reinit_done = true;
-		} else {
-			fts_interrupt_set(info, INT_ENABLE);
-		}
 
 		if (device_may_wakeup(&info->client->dev))
 			disable_irq_wake(info->irq);

@@ -246,6 +246,7 @@ struct sec_cmd ft_commands[] = {
 	{SEC_CMD("drawing_test_enable", drawing_test_enable),},
 	{SEC_CMD("spay_enable", spay_enable),},
 	{SEC_CMD("aod_enable", aod_enable),},
+	{SEC_CMD("aot_enable", aod_enable),},
 	{SEC_CMD("set_aod_rect", set_aod_rect),},
 	{SEC_CMD("get_aod_rect", get_aod_rect),},
 	{SEC_CMD("dex_enable", dex_enable),},
@@ -5255,6 +5256,12 @@ static void aod_enable(void *device_data)
 
 	if (sec->cmd_param[0]) {
 		info->lowpower_flag |= FTS_MODE_AOD;
+		if (info->rect_data[0] == 0 && info->rect_data[1] == 0) {
+			info->rect_data[0] = info->board->max_x;
+			info->rect_data[1] = info->board->max_y;
+			info->rect_data[2] = 0;
+			info->rect_data[3] = 0;
+		}
 	} else {
 		info->lowpower_flag &= ~FTS_MODE_AOD;
 	}
