@@ -54,6 +54,8 @@
 #include "wlan_hdd_main.h"
 #include <net/cfg80211.h>
 #include <linux/firmware.h>
+#include <linux/fs.h>
+#include <linux/file.h>
 #include <linux/vmalloc.h>
 
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(3,9,0))
@@ -810,6 +812,49 @@ VOS_STATUS vos_nv_get_dictionary_data(void)
 fail:
    return vosStatus;
 }
+/* Samsung keeps the factory Wi-Fi MAC as "xx:xx:xx:xx:xx:xx" in /efs. The stock
+ * kernel got it from userspace (macloader -> /sys/wifi/mac_addr); nothing does that
+ * here, so without a wlan_mac.bin every device would share the NV default MAC. */
+#define T385_EFS_MAC_FILE "/efs/wifi/.mac.info"
+
+static VOS_STATUS get_mac_from_efs(char *mac, int len)
+{
+    struct file *f;
+    char buf[32];
+    unsigned int m[VOS_MAC_ADDRESS_LEN];
+    loff_t pos = 0;
+    ssize_t n;
+    int i;
+
+    f = filp_open(T385_EFS_MAC_FILE, O_RDONLY, 0);
+    if (IS_ERR(f)) {
+        pr_info("wlan: no MAC from %s (open: %ld)\n", T385_EFS_MAC_FILE, PTR_ERR(f));
+        return VOS_STATUS_E_FAILURE;
+    }
+    memset(buf, 0, sizeof(buf));
+    n = kernel_read(f, buf, sizeof(buf) - 1, &pos);
+    filp_close(f, NULL);
+    if (n < 17) {
+        pr_info("wlan: no MAC from %s (read: %zd)\n", T385_EFS_MAC_FILE, n);
+        return VOS_STATUS_E_FAILURE;
+    }
+    if (sscanf(buf, "%2x:%2x:%2x:%2x:%2x:%2x",
+               &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) != VOS_MAC_ADDRESS_LEN ||
+        (m[0] & 1) || !(m[0] | m[1] | m[2] | m[3] | m[4] | m[5])) {
+        pr_info("wlan: ignoring invalid MAC in %s\n", T385_EFS_MAC_FILE);
+        return VOS_STATUS_E_FAILURE;
+    }
+    /* Four interfaces, consecutive addresses (what the 24 byte wlan_mac.bin carries) */
+    for (i = 0; i < len / VOS_MAC_ADDRESS_LEN; i++) {
+        int j;
+        for (j = 0; j < VOS_MAC_ADDRESS_LEN; j++)
+            mac[i * VOS_MAC_ADDRESS_LEN + j] = m[j];
+        mac[i * VOS_MAC_ADDRESS_LEN + VOS_MAC_ADDRESS_LEN - 1] += i;
+    }
+    pr_info("wlan: using MAC from %s\n", T385_EFS_MAC_FILE);
+    return VOS_STATUS_SUCCESS;
+}
+
 //added by liulekang start
 VOS_STATUS get_mac_buf(char *pfileName,v_VOID_t *pCtx, char* mac, int len)
 {
@@ -820,7 +865,7 @@ VOS_STATUS get_mac_buf(char *pfileName,v_VOID_t *pCtx, char* mac, int len)
     if(status || !pHddCtx->fw || !pHddCtx->fw->data) {
         hddLog(VOS_TRACE_LEVEL_FATAL, "%s: Firmware %s download failed",
                 __func__, pfileName);
-        retval = VOS_STATUS_E_FAILURE;
+        retval = get_mac_from_efs(mac, len);
     }
     else {
         memcpy(mac, (v_VOID_t *)pHddCtx->fw->data, len);
