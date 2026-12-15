@@ -3710,10 +3710,17 @@ static int fts_start_device(struct fts_ts_info *info)
 		fts_reinit(info);
 		info->reinit_done = true;
 	} else {	/* FTS_POWER_STATE_LOWPOWER */
+		fts_interrupt_set(info, INT_DISABLE);
 		disable_irq(info->irq);
 
 		if (device_may_wakeup(&info->client->dev))
 			disable_irq_wake(info->irq);
+
+		info->reinit_done = false;
+		info->fts_power_state = FTS_POWER_STATE_ACTIVE;
+
+		fts_reinit(info);
+		info->reinit_done = true;
 	}
 	info->fts_power_state = FTS_POWER_STATE_ACTIVE;
 	enable_irq(info->irq);
