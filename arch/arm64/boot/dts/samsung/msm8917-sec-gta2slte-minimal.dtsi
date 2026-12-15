@@ -996,6 +996,10 @@
 		qcom,mdss-dsi-border-color = <0>;
 		qcom,mdss-dsi-on-command-state = "dsi_lp_mode";
 		qcom,mdss-dsi-off-command-state = "dsi_hs_mode";
+		qcom,mdss-dsi-off-command = [
+			05 01 00 00 00 00 02 28 00
+			05 01 00 00 82 00 02 10 00
+		];
 		qcom,mdss-dsi-bllp-eof-power-mode;
 		qcom,mdss-dsi-bllp-power-mode;
 		qcom,mdss-dsi-hbp-power-mode;
@@ -1053,10 +1057,6 @@
 					39 01 00 00 00 00 03 F1 A5 A5
 					39 01 00 00 00 00 03 FC 5A 5A
 					05 01 00 00 14 00 02 29 00
-				];
-				qcom,mdss-dsi-off-command = [
-					05 01 00 00 00 00 02 28 00
-					05 01 00 00 82 00 02 10 00
 				];
 			};
 		};
