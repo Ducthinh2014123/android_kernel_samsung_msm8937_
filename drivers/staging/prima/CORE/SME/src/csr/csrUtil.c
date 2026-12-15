@@ -4088,7 +4088,10 @@ csrIsPMFCapabilitiesInRSNMatch( tHalHandle hHal,
        {
            VOS_TRACE(VOS_MODULE_ID_SME, VOS_TRACE_LEVEL_INFO,
            "we don't need PMF connection eventhough both parties are capable");
-           return VOS_FALSE;
+           /* T385 fix: neither side requires PMF, so the AP is still a valid
+            * candidate (connect without PMF). Rejecting it made every
+            * MFPC-advertising RSN AP fail with "no matching AP". */
+           return VOS_TRUE;
        }
     }
     return VOS_TRUE;
