@@ -98,9 +98,17 @@ static void wcd_program_hs_vref(struct wcd_mbhc *mbhc)
 static void wcd_program_btn_threshold(const struct wcd_mbhc *mbhc, bool micbias)
 {
 	struct wcd_mbhc_btn_detect_cfg *btn_det;
-	struct snd_soc_component *component = mbhc->component;
-	struct snd_soc_card *card = component->card;
+	struct snd_soc_component *component;
+	struct snd_soc_card *card;
 	s16 *btn_low, *btn_high;
+
+	/* MBHC is never started on gta2slte (sec_jack does detection) */
+	if (!mbhc || !mbhc->component || !mbhc->mbhc_cfg) {
+		pr_debug("%s: MBHC not started, skipping\n", __func__);
+		return;
+	}
+	component = mbhc->component;
+	card = component->card;
 
 	if (mbhc->mbhc_cfg->calibration == NULL) {
 		dev_err(card->dev, "%s: calibration data is NULL\n", __func__);
@@ -218,6 +226,10 @@ static int wcd_event_notify(struct notifier_block *self, unsigned long val,
 	bool micbias2 = false;
 	bool micbias1 = false;
 	u8 fsm_en = 0;
+
+	/* MBHC is never started on gta2slte (sec_jack does detection) */
+	if (!mbhc || !mbhc->component || !mbhc->mbhc_cfg)
+		return 0;
 
 	pr_debug("%s: event %s (%d)\n", __func__,
 		 wcd_mbhc_get_event_string(event), event);
