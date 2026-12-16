@@ -122,6 +122,12 @@ static void muic_handle_attach(muic_data_t *pmuic,
 #if defined(CONFIG_MUIC_UNIVERSAL_SM5703) && !defined(CONFIG_SEC_J3Y17QLTE_PROJECT)
 	struct vendor_ops *pvendor = pmuic->regmapdesc->vendorops;
 
+	/* USB-C host: our own OTG 5V looks like a cable, treat it as OTG */
+	if ((new_dev == ATTACHED_DEV_USB_MUIC || new_dev == ATTACHED_DEV_CDP_MUIC ||
+	     new_dev == ATTACHED_DEV_TIMEOUT_OPEN_MUIC) &&
+	    muic_get_otg_property() == 1)
+		new_dev = ATTACHED_DEV_OTG_MUIC;
+
 	/* W/A of sm5703 lanhub issue */
 	if ( ((new_dev == ATTACHED_DEV_OTG_MUIC)
 		|| ( (new_dev == ATTACHED_DEV_USB_MUIC) && ( muic_get_otg_property() == 1) ) )
